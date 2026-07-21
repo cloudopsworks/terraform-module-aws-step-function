@@ -58,12 +58,20 @@ variable "encryption" {
 #     policy_statements: # (optional) list of IAM policy statements to attach to the Step Function role
 #       - sid: "StatementID" # (optional) unique identifier for the statement
 #         effect: "Allow" | "Deny" # (optional) default is "Allow"
-#         actions: ["sfn:StartExecution", "sfn:StopExecution"] # (optional) list of actions to allow
+#         actions: ["states:StartExecution", "states:StopExecution"] # (optional) list of actions to allow
 #         resources: ["arn:aws:sfn:us-east-1:123456789012:stateMachine:MyStateMachine"] # (optional) list of resources to apply the policy to
 #         conditions: # (optional) list of conditions for the policy statement
 #           - test: "StringEquals" # (optional) condition test
 #             variable: "aws:SourceArn" # (optional) condition variable
 #             values: ["arn:aws:sfn:us-east-1:123456789012:stateMachine:MyStateMachine"] # (optional) list of values for the condition
+#     invoker_role: # (optional) IAM role trusted by an external AWS service to start this state machine
+#       enabled: true | false # (optional) default is false
+#       name: "scheduler-sfn-invoker-role" # (optional) explicit IAM role name; default is generated from name_prefix and system suffix
+#       policy_name: "StepFunctionStartExecutionPolicy" # (optional) inline policy name. Default: "StepFunctionStartExecutionPolicy"
+#       services: ["scheduler.amazonaws.com"] # (optional) trusted service principals. Default: ["scheduler.amazonaws.com"]
+#       actions: ["states:StartExecution"] # (optional) Step Functions invoke actions. Default: ["states:StartExecution"]
+#       source_account: "123456789012" # (optional) confused-deputy SourceAccount condition. Default: current AWS account
+#       source_arns: ["arn:aws:scheduler:us-east-1:123456789012:schedule-group/default"] # (optional) confused-deputy SourceArn condition values. For EventBridge Scheduler use schedule-group ARNs.
 variable "settings" {
   description = "Settings for the Step Function"
   type        = any

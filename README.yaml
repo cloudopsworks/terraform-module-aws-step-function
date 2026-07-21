@@ -19,7 +19,7 @@ github_repo: cloudopsworks/terraform-module-aws-step-function
 
 description: |-
   AWS Step Function Module for creating and managing Step Functions with support for activities,
-  IAM roles, KMS encryption, CloudWatch logging, and X-Ray tracing configurations.
+  IAM roles, optional external invoker roles, KMS encryption, CloudWatch logging, and X-Ray tracing configurations.
 
 introduction: |-
   This Terraform module provides comprehensive management of AWS Step Functions, including:
@@ -27,6 +27,7 @@ introduction: |-
   - **State Machine**: Create Standard or Express workflow state machines with a JSON/YAML definition.
   - **Activities**: Create Step Function activities with optional per-activity KMS encryption.
   - **IAM**: Automatically creates a scoped IAM execution role with optional additional inline policy statements.
+  - **External Invocation**: Optionally creates a trusted IAM role for AWS services such as EventBridge Scheduler to start executions of the created state machine.
   - **KMS Encryption**: Optionally creates a Customer Managed KMS key shared by the state machine and activities.
   - **Lambda Integration**: Dynamically resolves Lambda function ARNs by name and injects them as `${lambda.<key>}` template variables in the state machine definition, with automatic `lambda:InvokeFunction` IAM policy generation.
   - **CloudWatch Logging**: Configures a dedicated log group with configurable retention and log verbosity.
@@ -100,6 +101,16 @@ usage: |-
   #           - test: "StringEquals"
   #             variable: ""
   #             values: []
+  #     invoker_role:
+  #       enabled: false              # (Optional) Create an IAM role that trusted AWS services can assume to start this state machine. Default: false
+  #       name: ""                    # (Optional) Explicit IAM role name; if empty, a module-generated name is used. Default: "<state-machine-name>-invoker-role"
+  #       policy_name: "StepFunctionStartExecutionPolicy" # (Optional) Inline IAM policy name attached to the invoker role. Default: "StepFunctionStartExecutionPolicy"
+  #       services:                   # (Optional) Trusted AWS service principals. Default: ["scheduler.amazonaws.com"]
+  #         - "scheduler.amazonaws.com"
+  #       actions:                    # (Optional) Step Functions actions granted on this state machine. Default: ["states:StartExecution"]
+  #         - "states:StartExecution"
+  #       source_account: ""          # (Optional) aws:SourceAccount condition value; if empty, the current AWS account is used. Default: current AWS account
+  #       source_arns: []             # (Optional) aws:SourceArn condition values. For EventBridge Scheduler, use schedule-group ARNs such as arn:aws:scheduler:us-east-1:123456789012:schedule-group/default. Default: []
   settings: {}
   ```
 
@@ -207,6 +218,30 @@ examples: |-
           Type: Activity
           Resource: "arn:aws:states:us-east-1:123456789012:activity:stream-worker-001"
           End: true
+  ```
+
+  **State machine with an EventBridge Scheduler execution role:**
+
+  ```yaml
+  # inputs.yaml
+  name_prefix: "nightly-jobs"
+
+  settings:
+    definition:
+      StartAt: RunJob
+      States:
+        RunJob:
+          Type: Pass
+          End: true
+    iam:
+      invoker_role:
+        enabled: true
+        # EventBridge Scheduler assumes this role and calls states:StartExecution
+        services:
+          - "scheduler.amazonaws.com"
+        # Scope the trust policy to one or more schedule groups when known.
+        source_arns:
+          - "arn:aws:scheduler:us-east-1:123456789012:schedule-group/default"
   ```
 
 quickstart: |-

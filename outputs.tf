@@ -37,6 +37,16 @@ output "iam_role_name" {
   value       = aws_iam_role.this.name
 }
 
+output "invoker_iam_role_arn" {
+  description = "ARN of the optional IAM role that trusted services can assume to start state machine executions (null when disabled)"
+  value       = try(aws_iam_role.sfn_invoker[0].arn, null)
+}
+
+output "invoker_iam_role_name" {
+  description = "Name of the optional IAM role that trusted services can assume to start state machine executions (null when disabled)"
+  value       = try(aws_iam_role.sfn_invoker[0].name, null)
+}
+
 output "kms_key_arn" {
   description = "ARN of the KMS key created for encryption (null if encryption.create is false)"
   value       = var.encryption.create ? aws_kms_key.this[0].arn : null

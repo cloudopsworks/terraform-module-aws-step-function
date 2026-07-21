@@ -14,7 +14,7 @@
 
 
 AWS Step Function Module for creating and managing Step Functions with support for activities,
-IAM roles, KMS encryption, CloudWatch logging, and X-Ray tracing configurations.
+IAM roles, optional external invoker roles, KMS encryption, CloudWatch logging, and X-Ray tracing configurations.
 
 
 ---
@@ -49,6 +49,7 @@ This Terraform module provides comprehensive management of AWS Step Functions, i
 - **State Machine**: Create Standard or Express workflow state machines with a JSON/YAML definition.
 - **Activities**: Create Step Function activities with optional per-activity KMS encryption.
 - **IAM**: Automatically creates a scoped IAM execution role with optional additional inline policy statements.
+- **External Invocation**: Optionally creates a trusted IAM role for AWS services such as EventBridge Scheduler to start executions of the created state machine.
 - **KMS Encryption**: Optionally creates a Customer Managed KMS key shared by the state machine and activities.
 - **Lambda Integration**: Dynamically resolves Lambda function ARNs by name and injects them as `${lambda.<key>}` template variables in the state machine definition, with automatic `lambda:InvokeFunction` IAM policy generation.
 - **CloudWatch Logging**: Configures a dedicated log group with configurable retention and log verbosity.
@@ -128,6 +129,16 @@ activities: {}
 #           - test: "StringEquals"
 #             variable: ""
 #             values: []
+#     invoker_role:
+#       enabled: false              # (Optional) Create an IAM role that trusted AWS services can assume to start this state machine. Default: false
+#       name: ""                    # (Optional) Explicit IAM role name; if empty, a module-generated name is used. Default: "<state-machine-name>-invoker-role"
+#       policy_name: "StepFunctionStartExecutionPolicy" # (Optional) Inline IAM policy name attached to the invoker role. Default: "StepFunctionStartExecutionPolicy"
+#       services:                   # (Optional) Trusted AWS service principals. Default: ["scheduler.amazonaws.com"]
+#         - "scheduler.amazonaws.com"
+#       actions:                    # (Optional) Step Functions actions granted on this state machine. Default: ["states:StartExecution"]
+#         - "states:StartExecution"
+#       source_account: ""          # (Optional) aws:SourceAccount condition value; if empty, the current AWS account is used. Default: current AWS account
+#       source_arns: []             # (Optional) aws:SourceArn condition values. For EventBridge Scheduler, use schedule-group ARNs such as arn:aws:scheduler:us-east-1:123456789012:schedule-group/default. Default: []
 settings: {}
 ```
 
@@ -257,6 +268,30 @@ settings:
         End: true
 ```
 
+**State machine with an EventBridge Scheduler execution role:**
+
+```yaml
+# inputs.yaml
+name_prefix: "nightly-jobs"
+
+settings:
+  definition:
+    StartAt: RunJob
+    States:
+      RunJob:
+        Type: Pass
+        End: true
+  iam:
+    invoker_role:
+      enabled: true
+      # EventBridge Scheduler assumes this role and calls states:StartExecution
+      services:
+        - "scheduler.amazonaws.com"
+      # Scope the trust policy to one or more schedule groups when known.
+      source_arns:
+        - "arn:aws:scheduler:us-east-1:123456789012:schedule-group/default"
+```
+
 
 
 ## Makefile Targets
@@ -295,9 +330,11 @@ Available targets:
 | Name | Type |
 |------|------|
 | [aws_cloudwatch_log_group.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_log_group) | resource |
+| [aws_iam_role.sfn_invoker](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role) | resource |
 | [aws_iam_role.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role) | resource |
 | [aws_iam_role_policy.cloudwatch](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
 | [aws_iam_role_policy.lambda_invoke](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
+| [aws_iam_role_policy.sfn_invoker](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
 | [aws_iam_role_policy.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
 | [aws_kms_alias.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/kms_alias) | resource |
 | [aws_kms_key.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/kms_key) | resource |
@@ -308,6 +345,8 @@ Available targets:
 | [aws_iam_policy_document.kms_policy](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_iam_policy_document.lambda_invoke_policy](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_iam_policy_document.sfn_cloudwatch_policy](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+| [aws_iam_policy_document.sfn_invoker_assume_role_policy](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+| [aws_iam_policy_document.sfn_invoker_policy](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_iam_policy_document.sfn_policy](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_iam_session_context.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_session_context) | data source |
 | [aws_lambda_function.lambda](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/lambda_function) | data source |
@@ -333,6 +372,8 @@ Available targets:
 | <a name="output_activities"></a> [activities](#output\_activities) | Map of activity keys to their ARNs |
 | <a name="output_iam_role_arn"></a> [iam\_role\_arn](#output\_iam\_role\_arn) | ARN of the IAM execution role attached to the state machine |
 | <a name="output_iam_role_name"></a> [iam\_role\_name](#output\_iam\_role\_name) | Name of the IAM execution role attached to the state machine |
+| <a name="output_invoker_iam_role_arn"></a> [invoker\_iam\_role\_arn](#output\_invoker\_iam\_role\_arn) | ARN of the optional IAM role that trusted services can assume to start state machine executions (null when disabled) |
+| <a name="output_invoker_iam_role_name"></a> [invoker\_iam\_role\_name](#output\_invoker\_iam\_role\_name) | Name of the optional IAM role that trusted services can assume to start state machine executions (null when disabled) |
 | <a name="output_kms_alias_name"></a> [kms\_alias\_name](#output\_kms\_alias\_name) | Name of the KMS alias created for the encryption key (null if encryption.create is false) |
 | <a name="output_kms_key_arn"></a> [kms\_key\_arn](#output\_kms\_key\_arn) | ARN of the KMS key created for encryption (null if encryption.create is false) |
 | <a name="output_kms_key_id"></a> [kms\_key\_id](#output\_kms\_key\_id) | Key ID of the KMS key created for encryption (null if encryption.create is false) |

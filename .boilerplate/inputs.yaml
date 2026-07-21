@@ -25,7 +25,7 @@ activities: {}
 # settings: # (Optional) Step Function state machine configuration. Default: {}
 #   is_express: false               # (Optional) Workflow type: true = EXPRESS, false = STANDARD. Default: false
 #   publish: null                   # (Optional) Enable state machine versioning. Default: null
-#   definition: {}                  # (Optional) State machine definition as a YAML object or JSON string.
+#   definition: {}                  # (Required) State machine definition as a YAML object or JSON string.
 #   kms_reuse_period_seconds: null  # (Optional) KMS data key reuse period in seconds for the state machine. Default: null. Only applies when encryption.create is true.
 #   logging:
 #     enabled: false                # (Optional) Enable CloudWatch Logs integration. Default: false
@@ -46,4 +46,14 @@ activities: {}
 #           - test: "StringEquals"  # (Optional) Condition operator (e.g. StringEquals, ArnLike)
 #             variable: ""          # (Optional) Condition key (e.g. "aws:SourceArn")
 #             values: []            # (Optional) List of condition values
+#     invoker_role:
+#       enabled: false              # (Optional) Create an IAM role that trusted AWS services can assume to start this state machine. Default: false
+#       name: ""                    # (Optional) Explicit IAM role name; if empty, a module-generated name is used. Default: "<state-machine-name>-invoker-role"
+#       policy_name: "StepFunctionStartExecutionPolicy" # (Optional) Inline IAM policy name attached to the invoker role. Default: "StepFunctionStartExecutionPolicy"
+#       services:                   # (Optional) Trusted AWS service principals. Default: ["scheduler.amazonaws.com"]
+#         - "scheduler.amazonaws.com"
+#       actions:                    # (Optional) Step Functions actions granted on this state machine. Default: ["states:StartExecution"]
+#         - "states:StartExecution"
+#       source_account: ""          # (Optional) aws:SourceAccount condition value; if empty, the current AWS account is used. Default: current AWS account
+#       source_arns: []             # (Optional) aws:SourceArn condition values. For EventBridge Scheduler, use schedule-group ARNs such as arn:aws:scheduler:us-east-1:123456789012:schedule-group/default. Default: []
 settings: {}
