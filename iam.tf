@@ -24,7 +24,7 @@ data "aws_iam_policy_document" "assume_role_policy" {
       test     = "ArnLike"
       variable = "aws:SourceArn"
       values = [
-        "arn:aws:states:${data.aws_region.current.id}:${data.aws_caller_identity.current.account_id}:stateMachine:${local.sfn_name}*"
+        "arn:aws:states:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:stateMachine:${local.sfn_name}*"
       ]
     }
     condition {
